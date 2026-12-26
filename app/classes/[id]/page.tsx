@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { MonthBox } from "@/components/MonthCard";
 import { markOf, tally } from "@/lib/attendance";
 import { requireUser } from "@/lib/auth";
 import { q } from "@/lib/db";
@@ -34,8 +35,8 @@ export default async function ClassPage({ params, searchParams }: { params: Prom
       {paid ? kind === "video" ? <Link className="btn quiet" href={`/watch/${m.id}`}>{verb}</Link> : <a className="btn quiet" href={`/open/${m.id}`} target="_blank" rel="noreferrer">{verb}</a> : lock}</div>)}</section>;
   return <>
     <p><Link href="/classes">My classes</Link></p>
-    <h1>{c.name}</h1>
-    <nav className="tabs" aria-label="Month">{months.map((m) => <Link key={m} href={`/classes/${c.id}?month=${m}`} aria-current={m === month ? "page" : undefined}>{monthName(m)}</Link>)}</nav>
+    <div className="pass top-pass"><h1 className="passhead">{c.name}</h1>
+    <nav className="months" aria-label="Month">{months.map((m) => <MonthBox key={m} month={m} paid={paidMonths.includes(m)} note={m === now ? "Not paid" : undefined} href={`/classes/${c.id}?month=${m}`} current={m === month} />)}</nav></div>
     {s.problem === "zoom" && <p className="note bad gap">Zoom did not answer. Wait a moment and press Join again.</p>}
     {!paid && <section className="card locked stack">
       {slip?.status === "pending" ? <><h2 className="flush">Your slip is being checked</h2><p>This class opens as soon as your teacher approves it.</p></>
@@ -49,7 +50,7 @@ export default async function ClassPage({ params, searchParams }: { params: Prom
       {!lessons.length && <p className="hint">No live classes for {monthName(month)} yet.</p>}
       {lessons.map((l, i) => { const st = joinState(l.starts_at, l.duration_min); return <div className="lesson" key={l.id}>
         <span><strong>{l.title}</strong><br /><span className="hint">{showTime(l.starts_at)}, {l.duration_min} minutes</span></span>
-        {st === "over" ? (paid && attended[i] === "joined" ? <span className="tag good">You joined</span> : paid && attended[i] === "absent" ? <span className="tag bad">Missed</span> : <span className="hint">Finished</span>) : !paid ? lock : st === "open" ? <a className="btn" href={`/join/${l.id}`}>Join class</a> : <span className="hint">Opens {JOIN_EARLY_MIN} minutes before</span>}</div>; })}
+        {st === "over" ? (paid && attended[i] === "joined" ? <span className="tag good">You joined</span> : paid && attended[i] === "absent" ? <span className="tag bad">Missed</span> : <span className="hint">Finished</span>) : !paid ? lock : st === "open" ? <a className="btn live" href={`/join/${l.id}`}>Join class</a> : <span className="hint">Opens {JOIN_EARLY_MIN} minutes before</span>}</div>; })}
     </section>
     {quizzes.length > 0 && <section className="card"><h2 className="flush">Quizzes</h2>
       {quizzes.map((z) => <div className="lesson" key={z.id}><span><strong>{z.title}</strong><br /><span className="hint">{z.n} question{z.n === 1 ? "" : "s"}{z.minutes ? `, ${mins(z.minutes)}` : ""}{z.closes_at ? `, ${z.closed ? "closed" : "closes"} ${showTime(z.closes_at)}` : ""}</span></span>

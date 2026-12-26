@@ -14,6 +14,9 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/anek-latin": "^6.0.0",
+    "@fontsource-variable/anek-tamil": "^6.0.0",
+    "@fontsource-variable/noto-sans-sinhala": "^6.0.0",
     "next": "^16.5.3",
     "pg": "^8.23.1",
     "react": "^19.3.1",

@@ -27,7 +27,7 @@ export default async function Payments() {
         <label>Reason the student will see<input name="note" required /></label></ActionForm></details>
     </section>)}
     <h2>Recent payments</h2>
-    <div className="card scroll">{recent.length ? <table><thead><tr><th>Student</th><th>Class</th><th>Paid by</th><th>Amount</th><th>Result</th></tr></thead><tbody>
+    <div className="card scroll">{recent.length ? <table className="recent"><thead><tr><th>Student</th><th>Class</th><th>Paid by</th><th>Amount</th><th>Result</th></tr></thead><tbody>
       {recent.map((p) => <tr key={p.id}><td>{p.name}</td><td>{p.class}<br /><span className="hint">{monthName(p.month)}</span></td><td>{p.method === "slip" ? "Bank slip" : "PayHere"}</td><td>{p.amount.toLocaleString("en")}</td>
         <td><span className={`tag ${p.status === "approved" ? "good" : "bad"}`}>{p.status}</span></td></tr>)}
     </tbody></table> : "Checked payments will show here."}</div>
