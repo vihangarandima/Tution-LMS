@@ -12,6 +12,7 @@ import { payhereOn } from "@/lib/payhere";
 import { approvePayment, hasAccess } from "@/lib/payments";
 import { normalizePhone, parseNumbers } from "@/lib/phone";
 import { editDraft, saveAnswers, startQuiz } from "@/lib/quiz";
+import { bulkAccess, deleteStudents, editStudent } from "@/lib/students";
 import { addMonths, isMonth, monthName, monthOf, parseLocal } from "@/lib/time";
 import { listTemplates } from "@/lib/whatsapp";
 import { embedUrl } from "@/lib/video";
@@ -270,8 +271,41 @@ export async function setAccess(_: Result, d: FormData): Promise<Result> {
   if (!isMonth(m) || !(await q("SELECT 1 FROM users, classes WHERE users.id=$1 AND users.role='student' AND classes.id=$2", [u, c])).length) return { error: "Choose a class and month." };
   if (d.get("remove")) await q("DELETE FROM access WHERE user_id=$1 AND class_id=$2 AND month=$3", [u, c, m]);
   else await q("INSERT INTO access(user_id,class_id,month) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", [u, c, m]);
-  revalidatePath("/admin/students");
+  revalidatePath("/admin/students", "layout");
   return { ok: d.get("remove") ? "Access removed." : "Access opened." };
+}
+
+export async function saveStudent(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const error = await editStudent(id(d, "user"), str(d, "name", 80), str(d, "phone"), d.get("wa") === "on");
+  if (error) return { error };
+  revalidatePath("/admin/students", "layout");
+  return { ok: "Changes saved." };
+}
+export async function deleteStudent(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  if (d.get("sure") !== "on") return { error: "Tick the box to confirm." };
+  await deleteStudents([id(d, "user")]);
+  revalidatePath("/admin", "layout");
+  redirect("/admin/students");
+}
+/** One action for every ticked student. */
+export async function bulkStudents(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const ids = [...new Set(d.getAll("ids").map(Number))].filter((n) => Number.isInteger(n) && n > 0 && n < 2 ** 31).slice(0, 1000), what = str(d, "do");
+  if (!ids.length) return { error: "Select at least one student." };
+  const some = (n: number) => `${n} student${n === 1 ? "" : "s"}`;
+  if (what === "delete") {
+    if (d.get("sure") !== "on") return { error: "Tick the box to confirm." };
+    const n = await deleteStudents(ids);
+    revalidatePath("/admin", "layout");
+    return { ok: `${some(n)} deleted.` };
+  }
+  const c = id(d, "class"), m = str(d, "month");
+  if ((what !== "open" && what !== "remove") || !isMonth(m) || !(await q("SELECT 1 FROM classes WHERE id=$1", [c])).length) return { error: "Choose a class and month." };
+  const n = await bulkAccess(ids, c, m, what === "open");
+  revalidatePath("/admin/students", "layout");
+  return { ok: what === "open" ? `Class opened for ${some(n)}.` : `Access removed for ${some(n)}.` };
 }
 
 export async function resetPassword(_: Result, d: FormData): Promise<Result> {

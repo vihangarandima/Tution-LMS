@@ -156,3 +156,25 @@ test("bulk send: test mode, live, errors, limit, opt-out, reports", async () => 
   const raw = "{}", sig = "sha256=" + createHmac("sha256", "app").update(raw).digest("hex");
   assert.deepEqual([verifyWebhook(raw, sig), verifyWebhook("{ }", sig), verifyWebhook(raw, null)], [true, false, false]);
 });
+
+test("the teacher can edit students, and deleting takes everything of theirs and nothing else", async () => {
+  const { bulkAccess, deleteStudents, editStudent } = await import("../lib/students.ts");
+  const [boss] = await q("INSERT INTO users(phone,name,password_hash,role) VALUES('94770000090','Boss','x','admin') RETURNING id");
+  const [a, b, c] = (await q("INSERT INTO users(phone,name,password_hash) VALUES('94770000091','Dilan','x'),('94770000092','Esha','x'),('94770000093','Farah','x') RETURNING id")).map((r) => r.id);
+  assert.match((await editStudent(a, "Dilan", "0770000092", false))!, /already uses/);
+  assert.match((await editStudent(a, "Dilan", "12", false))!, /valid mobile/);
+  assert.match((await editStudent(boss.id, "X", "0770000099", false))!, /no longer exists/);
+  assert.equal(await editStudent(a, "Dilan P", "077 000 0094", true), null);
+  assert.deepEqual((await q("SELECT name,phone,wa_opt_in FROM users WHERE id=$1", [a]))[0], { name: "Dilan P", phone: "94770000094", wa_opt_in: true });
+  assert.equal(await bulkAccess([a, b, c, boss.id], 1, "2027-05", true), 3);
+  assert.equal(await bulkAccess([c], 1, "2027-05", false), 1);
+  assert.deepEqual([await hasAccess(a, 1, "2027-05"), await hasAccess(b, 1, "2027-05"), await hasAccess(c, 1, "2027-05")], [true, true, false]);
+  await pay("del", a, "2027-06"); await approvePayment("del"); await pay("keep", b, "2027-06");
+  await q("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES('tok',$1,now())", [a]);
+  const others = (await q("SELECT count(*)::int AS n FROM users"))[0].n;
+  assert.equal(await deleteStudents([a, c, boss.id, 999999]), 2);
+  assert.equal((await q("SELECT count(*)::int AS n FROM users"))[0].n, others - 2);
+  assert.equal((await q("SELECT 1 FROM payments WHERE id='del'")).length + (await q("SELECT 1 FROM access WHERE user_id=$1", [a])).length + (await q("SELECT 1 FROM sessions WHERE user_id=$1", [a])).length, 0);
+  assert.equal((await q("SELECT 1 FROM payments WHERE id='keep'")).length, 1);
+  assert.equal(await hasAccess(b, 1, "2027-05"), true);
+});
