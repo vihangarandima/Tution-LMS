@@ -1,0 +1,3 @@
+{ "version": "0.0.1", "configurations": [
+  { "name": "lms", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+  { "name": "lms-test", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:test"], "port": 3100 } ] }

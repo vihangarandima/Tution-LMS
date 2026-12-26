@@ -1,0 +1,31 @@
+# Render Blueprint: the site and its database, both in Singapore (closest region to Sri Lanka)
+services:
+  - type: web
+    name: class-pass
+    runtime: node
+    region: singapore
+    plan: 0.5c-512mb
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: class-pass-db
+          property: connectionString
+      # Render asks for these once, when you create the site
+      - key: ADMIN_NAME
+        sync: false
+      - key: ADMIN_PHONE
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: BANK_DETAILS
+        sync: false
+databases:
+  - name: class-pass-db
+    region: singapore
+    plan: 0.1c-256mb
+    ipAllowList: [] # reachable only from the site itself, not from the internet
