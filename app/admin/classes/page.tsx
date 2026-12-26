@@ -18,7 +18,7 @@ export default async function AdminClasses() {
       <Link className="btn" href={`/admin/classes/${c.id}`}>Lessons, videos and notes</Link>
     </section>)}
       <div className="card stack"><h2 className="flush">Add a class</h2><ActionForm action={addClass} submit="Add class">
-        <label>Name<input name="name" required maxLength={80} placeholder="2027 A/L Physics" /></label>
+        <label>Name<input name="name" required maxLength={80} placeholder="2027 A/L Political Science" /></label>
         <label>Monthly fee (Rs.)<input name="fee" type="number" min={1} step={1} required /></label></ActionForm></div>
     </div>
   </>;

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MonthBox } from "@/components/MonthCard";
+import { teacher } from "@/lib/teacher";
 import { requireUser } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { addMonths, monthName, monthOf, showTime } from "@/lib/time";
@@ -22,5 +23,6 @@ export default async function Classes() {
       <p className="hint">{monthName(now)}, Rs. {c.monthly_fee.toLocaleString("en")} a month<br />{c.next ? `Next live class: ${showTime(c.next)}` : "No live class planned yet"}</p>
       <Link className={`btn ${c.paid ? "" : "quiet"}`} href={`/classes/${c.id}`}>{c.paid ? "Open class" : "View class"}</Link></div>
     </section>)}</div>
+    <p className="aboutline"><Link href="/teacher">About {teacher.name}</Link></p>
   </>;
 }

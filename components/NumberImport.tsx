@@ -8,7 +8,7 @@ export function NumberImport({ action, lists }: { action: (p: Result, d: FormDat
   const r = parseNumbers(text);
   return (
     <ActionForm action={async (p, d) => { const x = await action(p, d); if (x?.ok) setText(""); return x; }} submit={r.contacts.length ? `Save ${r.contacts.length} numbers` : "Save numbers"}>
-      <label>List name<input name="list" required maxLength={60} list="lists" placeholder="2027 A/L Physics" /></label>
+      <label>List name<input name="list" required maxLength={60} list="lists" placeholder="2027 A/L Political Science" /></label>
       <datalist id="lists">{lists.map((l) => <option key={l} value={l} />)}</datalist>
       <label>Phone numbers
         <textarea name="numbers" rows={8} required value={text} onChange={(e) => setText(e.target.value)} placeholder={"0771234567, Kamal\n0712345678, Nimali"} />

@@ -1,4 +1,4 @@
-# Class Pass: tuition LMS
+# Yasiru Lakpriya, A/L Political Science: tuition LMS
 
 Students can open a class only for the months they have paid for. The teacher can also send WhatsApp messages to many numbers at once.
 
