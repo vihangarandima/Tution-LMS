@@ -11,6 +11,7 @@ async function open(): Promise<Db> {
   if (process.env.DATABASE_URL) {
     const { default: pg } = await import("pg");
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10 });
+    pool.on("error", (e) => console.error("database connection dropped", e.message)); // a sleeping database closes idle connections; without this the site would crash
     db = {
       q: async (s, p) => (await pool.query(s, p)).rows,
       tx: async (fn) => {

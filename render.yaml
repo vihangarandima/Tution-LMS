@@ -1,21 +1,20 @@
-# Render Blueprint: the site and its database, both in Singapore (closest region to Sri Lanka)
+# Render Blueprint: the free site, in Singapore (closest region to Sri Lanka).
+# The database is a free Neon one. Render's own free database is deleted after 30 days.
 services:
   - type: web
     name: smart-political-science
     runtime: node
     region: singapore
-    plan: 0.5c-512mb
+    plan: free
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: smart-political-science-db
-          property: connectionString
       # Render asks for these once, when you create the site
+      - key: DATABASE_URL # the connection string from Neon
+        sync: false
       - key: ADMIN_NAME
         sync: false
       - key: ADMIN_PHONE
@@ -24,9 +23,3 @@ services:
         sync: false
       - key: BANK_DETAILS
         sync: false
-databases:
-  - name: smart-political-science-db
-    region: singapore
-    plan: 0.1c-256mb
-    diskSizeGB: 5 # can grow later in steps of 5, never shrink
-    ipAllowList: [] # reachable only from the site itself, not from the internet

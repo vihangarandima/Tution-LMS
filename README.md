@@ -11,17 +11,22 @@ Open http://localhost:3000. If there is no `.env.local`, copy `.env.example` to 
 
 Checks: `npm test`, `npm run typecheck`, `npm run build`.
 
-## Put it online with Render
+## Put it online for free
 
-`render.yaml` describes the site and its database. About $13 a month on 26 December 2026: $7 for the site, $6 for the database, plus a little for database storage and for traffic over 5 GB.
+The site runs on Render's free plan (`render.yaml`) and the database on Neon's free plan. Do not use Render's free database: it is deleted after 30 days.
 
-1. Put this folder in a **private** GitHub repository.
+1. In Neon, create a project in **AWS Asia Pacific (Singapore)** and copy its connection string.
 2. In Render, choose **New > Blueprint** and pick the repository.
-3. Fill in the teacher's name, mobile number and a new strong password, and the bank details students pay into.
+3. Fill in the connection string, the teacher's name, mobile number and a new strong password, and the bank details students pay into.
 4. When it finishes, open the `onrender.com` address and log in as the teacher. The online site starts empty.
 5. Add the other settings (PayHere, Zoom, WhatsApp) later under the site's **Environment** page.
 
-Render can restore the database to any moment in the last 3 days. Download an export from time to time for longer keeping.
+Limits of the free plans on 26 December 2026:
+
+- The site sleeps after 15 minutes without visitors. The next visitor waits about a minute.
+- The database holds 1 GB, including slips and uploaded files. Share large files and recordings as links.
+- Neon can restore only the last 6 hours. Download an export often.
+- Render advises against free sites for real business use. Move to a paid plan before taking card payments, because PayHere's payment message can arrive while the site is asleep.
 
 To run the tests on a real, empty PostgreSQL database, set `TEST_DATABASE_URL` and run `npm test`.
 
