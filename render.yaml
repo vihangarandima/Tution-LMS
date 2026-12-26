@@ -28,4 +28,5 @@ databases:
   - name: smart-political-science-db
     region: singapore
     plan: 0.1c-256mb
+    diskSizeGB: 5 # can grow later in steps of 5, never shrink
     ipAllowList: [] # reachable only from the site itself, not from the internet
