@@ -94,6 +94,6 @@ details summary { cursor:pointer; color:var(--lagoon); font-weight:600; padding:
 @media (min-width:720px) { .bio.with { grid-template-columns:280px 1fr; } .bio.with > div { align-self:center; padding:36px; } }
 .facts { display:grid; gap:14px; margin:14px 0 0; } .facts .card { margin:0; } dt { font-weight:700; font-size:20px; margin-bottom:6px; } dd { margin:0; padding:3px 0; } @media (min-width:720px) { .facts { grid-template-columns:1fr 1fr; } }
 @media (max-width:400px) { .brand { font-size:20px; } }
-.video.tall { aspect-ratio:9/16; max-width:340px; }
+.video.tall { aspect-ratio:9/16; max-width:340px; } .video.portrait { aspect-ratio:3/4; max-width:453px; }
 .lead { display:flex; align-items:center; gap:20px; margin-bottom:24px; } .lead .say { margin:0; font-size:clamp(28px,3.4vw,42px); } .lead img { width:clamp(104px,13vw,160px); height:auto; border-radius:14px; flex:none; }
 @media (max-width:719px) { .bio img { width:200px; height:auto; margin:24px 24px 0; border-radius:14px; } }
