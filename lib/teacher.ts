@@ -14,7 +14,8 @@ export const teacher: {
   intro: "Yasiru Lakpriya teaches A/L Political Science in classrooms and online, for students anywhere in Sri Lanka.",
   portrait: { src: "/teacher/yasiru-lakpriya.jpg", alt: "Yasiru Lakpriya", width: 240, height: 320 }, // cut from his 2027 class poster on Facebook
   photos: [], // files go in public/teacher
-  videos: [ // YouTube, Vimeo or Google Drive links; tall for phone-shaped videos
+  videos: [ // YouTube, Vimeo, Google Drive or public Facebook reel links; tall for phone-shaped videos
+    { title: "A/L Political Science with Yasiru Lakpriya", link: "https://www.facebook.com/reel/1472350791674983/", tall: true },
     { title: "තාරුණ්‍යයේ ජීවිතය හැඩගස්සන SMART Political", link: "https://www.youtube.com/shorts/TxuIRRwcg48", tall: true },
   ],
   // From his public Facebook profile and posts, read on 26 December 2026
