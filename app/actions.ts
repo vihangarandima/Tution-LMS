@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import type { Result } from "@/components/ActionForm";
+import { aiMcqOn, extractMcqWithGemini } from "@/lib/ai-mcq";
 import { closeCheckin, openCheckin, recordCheckin } from "@/lib/attendance";
 import { requireAdmin, requireUser, signIn, signOut } from "@/lib/auth";
 import { audience, createCampaign, runCampaign } from "@/lib/campaigns";
@@ -394,18 +395,27 @@ export async function importMcqPaper(_: Result, d: FormData): Promise<Result> {
   if (closes && (!close || close.getTime() < Date.now())) return { error: "The closing time must be in the future." };
 
   let rawText = String(d.get("rawText") ?? "").trim();
+  let parsed = [] as ReturnType<typeof parseMcqText>;
   const f = d.get("pdf");
   if (f instanceof File && f.size > 0) {
     if (f.size > 20 * 1024 * 1024) return { error: "The PDF is larger than 20 MB." };
     const bytes = Buffer.from(await f.arrayBuffer());
     const type = fileType(bytes);
     if (type !== "application/pdf") return { error: "Please upload a valid PDF file." };
-    try { rawText = await extractPdfText(new Uint8Array(bytes)); }
-    catch { return { error: "Could not read text from this PDF. It may be scanned images — paste the questions in the text box below instead." }; }
+    const uint8 = new Uint8Array(bytes);
+    if (aiMcqOn()) {
+      try { parsed = await extractMcqWithGemini(uint8); }
+      catch (e) { console.error("gemini mcq import", e); }
+    }
+    if (!parsed.length) {
+      try { rawText = await extractPdfText(uint8); }
+      catch { return { error: "Could not read text from this PDF. It may be scanned images — paste the questions in the text box below instead." }; }
+    }
   }
-  if (!rawText) return { error: "Upload a PDF or paste the MCQ paper text." };
-
-  const parsed = parseMcqText(rawText);
+  if (!parsed.length) {
+    if (!rawText) return { error: "Upload a PDF or paste the MCQ paper text." };
+    parsed = parseMcqText(rawText);
+  }
   if (!parsed.length) return { error: "No MCQ questions could be detected. Make sure questions are numbered (e.g. 1. ...) with options like (1) ... (2) ... or A. ... B. ..." };
 
   const quizId = await tx(async (t) => {
@@ -426,6 +436,24 @@ export async function setQuestionCorrect(_: Result, d: FormData): Promise<Result
   const ok = await editDraft(quiz, (t) => t("UPDATE questions SET correct=$1 WHERE id=$2 AND quiz_id=$3 AND $1 < json_array_length(options::json)", [correct, qId, quiz]));
   revalidatePath(`/admin/quizzes/${quiz}`);
   return ok ? { ok: "Answer updated." } : PUBLISHED;
+}
+
+export async function updateQuestion(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const quiz = id(d, "quiz"), qId = id(d, "id");
+  const text = str(d, "text", 2000).replace(/\u0000/g, "");
+  const all = [0, 1, 2, 3, 4].map((n) => str(d, `option${n}`, 300).replace(/\u0000/g, ""));
+  const options = all.filter(Boolean);
+  const picked = all[Number(d.get("correct"))];
+  if (!text) return { error: "Question text cannot be empty." };
+  if (options.length < 2) return { error: "Write at least two answers." };
+  if (!picked) return { error: "The answer marked correct is empty." };
+  const ok = await editDraft(quiz, (t) =>
+    t("UPDATE questions SET text=$1, options=$2, correct=$3 WHERE id=$4 AND quiz_id=$5",
+      [text, JSON.stringify(options), Math.max(0, options.indexOf(picked)), qId, quiz]),
+  );
+  revalidatePath(`/admin/quizzes/${quiz}`);
+  return ok ? { ok: "Question updated." } : PUBLISHED;
 }
 
 // ---- Essay Papers

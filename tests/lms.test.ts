@@ -10,6 +10,7 @@ const { saveGameScore, getGameLeaderboard } = await import("../lib/game.ts");
 const { canViewPage, getSubmission, studentPaper } = await import("../lib/papers.ts");
 const { closeCheckin, openCheckin, recordCheckin, classAttendance } = await import("../lib/attendance.ts");
 const { getExamSetting, saveExamSetting } = await import("../lib/settings.ts");
+const { normalizeAiQuestions } = await import("../lib/ai-mcq.ts");
 
 test("parseMcqText parses numbered questions, inline/multiline options, and answer keys", () => {
   const sample = `
@@ -46,6 +47,12 @@ Answer Key:
 
   assert.equal(parsed[2].correct, 2);
   assert.equal(parsed[2].hasAnswer, true);
+
+  // Null bytes from Sinhala/complex-script PDF extraction must be stripped for PostgreSQL
+  const withNull = parseMcqText("1. ව\u0000වස්ථාව?\n(1) අ\u0000\n(2) ආ");
+  assert.equal(withNull.length, 1);
+  assert.equal(withNull[0].text.includes("\u0000"), false);
+  assert.equal(withNull[0].options[0].includes("\u0000"), false);
 });
 
 test("chat messages support unread counts and thread inbox", async () => {
@@ -136,4 +143,19 @@ test("exam countdown settings save and validate dates", async () => {
   assert.equal(await saveExamSetting("2027 A/L", "not-a-date"), false);
   assert.equal(await saveExamSetting("2027 A/L Political Science", "2027-08-02"), true);
   assert.deepEqual(await getExamSetting(), { title: "2027 A/L Political Science", date: "2027-08-02" });
+});
+
+test("normalizeAiQuestions cleans null bytes and validates structure", () => {
+  const res = normalizeAiQuestions([
+    { text: "ව්‍යවස්ථාව?\u0000", options: ["එක", "දෙක\u0000", "තුන", "හතර"], correct: 2, hasAnswer: true },
+    { text: "Invalid only one option", options: ["Only"], correct: 0, hasAnswer: false },
+    { text: "No key", options: ["A", "B"], correct: 1, hasAnswer: false },
+  ]);
+  assert.equal(res.length, 2);
+  assert.equal(res[0].text, "ව්‍යවස්ථාව?");
+  assert.equal(res[0].options[1], "දෙක");
+  assert.equal(res[0].correct, 2);
+  assert.equal(res[0].hasAnswer, true);
+  assert.equal(res[1].correct, 0);
+  assert.equal(res[1].hasAnswer, false);
 });

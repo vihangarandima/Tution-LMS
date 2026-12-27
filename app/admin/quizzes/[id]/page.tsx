@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/ActionForm";
-import { addQuestion, deleteQuestion, deleteQuiz, publishQuiz, resetAttempt, setQuestionCorrect, unpublishQuiz } from "@/app/actions";
+import { addQuestion, deleteQuestion, deleteQuiz, publishQuiz, resetAttempt, setQuestionCorrect, unpublishQuiz, updateQuestion } from "@/app/actions";
 import { requireAdmin } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { getGameLeaderboard } from "@/lib/game";
@@ -44,14 +44,25 @@ export default async function AdminQuiz({ params, searchParams }: { params: Prom
       <div className="row between"><h3>Question {i + 1}</h3>{r && <span className="hint">{percent(r.n, done.length)}% got it right</span>}</div>
       {x.text && <p className="pre flush">{x.text}</p>}{x.has_image && <img className="qimg" src={`/quiz-image/${x.id}`} alt={`Picture for question ${i + 1}`} />}
       <ol className="flush">{x.options.map((o, n) => <li key={n}>{n === x.correct ? <strong>{o} <span className="tag good">Correct</span></strong> : o}</li>)}</ol>
-      {!z.published && <div className="row between">
-        <ActionForm action={setQuestionCorrect} submit="Set answer" tone="quiet">{quiz}<input type="hidden" name="id" value={x.id} />
-          <label className="row" style={{ gap: 8 }}>Correct: <select name="correct" defaultValue={x.correct} style={{ width: "auto", minHeight: 40 }}>
-            {x.options.map((_, n) => <option key={n} value={n}>Answer {n + 1}</option>)}
-          </select></label>
-        </ActionForm>
-        <details><summary>Delete</summary><ActionForm action={deleteQuestion} submit="Delete this question" tone="danger">{quiz}<input type="hidden" name="id" value={x.id} /></ActionForm></details>
-      </div>}
+      {!z.published && <>
+        <div className="row between">
+          <ActionForm action={setQuestionCorrect} submit="Set answer" tone="quiet">{quiz}<input type="hidden" name="id" value={x.id} />
+            <label className="row" style={{ gap: 8 }}>Correct: <select name="correct" defaultValue={x.correct} style={{ width: "auto", minHeight: 40 }}>
+              {x.options.map((_, n) => <option key={n} value={n}>Answer {n + 1}</option>)}
+            </select></label>
+          </ActionForm>
+          <div className="row">
+            <details><summary>Edit</summary><div className="card" style={{ marginTop: 8 }}>
+              <ActionForm action={updateQuestion} submit="Save question" tone="quiet">{quiz}<input type="hidden" name="id" value={x.id} />
+                <label>Question<textarea name="text" rows={3} maxLength={2000} defaultValue={x.text} required /></label>
+                {[0, 1, 2, 3, 4].map((n) => <label key={n}>Answer {n + 1}{n > 1 ? " (optional)" : ""}<input name={`option${n}`} maxLength={300} defaultValue={x.options[n] ?? ""} required={n < 2} /></label>)}
+                <label>Correct answer<select name="correct" defaultValue={x.correct}>{[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>Answer {n + 1}</option>)}</select></label>
+              </ActionForm>
+            </div></details>
+            <details><summary>Delete</summary><ActionForm action={deleteQuestion} submit="Delete this question" tone="danger">{quiz}<input type="hidden" name="id" value={x.id} /></ActionForm></details>
+          </div>
+        </div>
+      </>}
     </section>; })}
     {!z.published && <section className="card stack"><h2 className="flush">Add question {questions.length + 1}</h2><ActionForm action={addQuestion} submit="Add question">{quiz}
       <label>Question<textarea name="text" rows={3} maxLength={2000} /></label>

@@ -60,7 +60,7 @@ function splitInlineOptions(line: string): { label: string; text: string }[] | n
  * inline or multi-line options, inline `Ans: 2` / `Answer: B`, and trailing Answer Key sections.
  */
 export function parseMcqText(input: string): ParsedQuestion[] {
-  const normalized = input.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").trim();
+  const normalized = input.replace(/\u0000/g, "").replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").trim();
   if (!normalized) return [];
   const { body, answers } = extractAnswerKey(normalized);
   const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
