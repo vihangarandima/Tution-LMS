@@ -88,13 +88,18 @@ CREATE TABLE IF NOT EXISTS paper_pages (
   id serial PRIMARY KEY, submission_id int NOT NULL REFERENCES paper_submissions(id) ON DELETE CASCADE,
   pos int NOT NULL, image bytea NOT NULL, image_type text NOT NULL);
 CREATE INDEX IF NOT EXISTS paper_pages_i ON paper_pages(submission_id);
--- Quiz game high scores for leaderboard
+-- Scores of the old quiz game, no longer written. Kept so nothing is lost
 CREATE TABLE IF NOT EXISTS game_scores (
   id serial PRIMARY KEY, quiz_id int NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
   user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   points int NOT NULL, correct int NOT NULL, total int NOT NULL, best_streak int NOT NULL,
   played_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS game_scores_i ON game_scores(quiz_id, points DESC);
+-- Results of the lesson game (lib/game-lessons.ts); lesson is the syllabus topic, 1 to 15
+CREATE TABLE IF NOT EXISTS lesson_scores (
+  id serial PRIMARY KEY, lesson int NOT NULL, user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  points int NOT NULL, correct int NOT NULL, total int NOT NULL, best_streak int NOT NULL, played_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS lesson_scores_i ON lesson_scores(lesson, user_id, points DESC);
 -- Direct student <-> teacher chat room
 CREATE TABLE IF NOT EXISTS chat_messages (
   id serial PRIMARY KEY,

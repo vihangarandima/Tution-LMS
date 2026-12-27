@@ -9,6 +9,7 @@ const ICON = {
   phone: "M8 3h8v18H8zM11 18h2",
   chat: "M4 5h16v11H10l-5 4v-4H4z",
   ask: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  game: "M7 8h10a5 5 0 0 1 0 10c-2 0-2.500-2-5-2s-3 2-5 2A5 5 0 0 1 7 8zM8 11v4M6 13h4M16 12h.01M18 14h.01",
   marks: "M5 20V11M12 20V4M19 20v-6",
   me: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.8-4 3.500-6 7.500-6s6.700 2 7.500 6",
 };
@@ -24,6 +25,7 @@ const TEACHER = [
 
 const STUDENT = [
   ["/classes", "My classes", "book"],
+  ["/game", "Game", "game"],
   ["/marks", "My marks", "marks"],
   ["/chat", "Chat", "ask"],
   ["/account", "Account", "me"],

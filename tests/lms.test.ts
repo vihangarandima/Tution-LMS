@@ -6,7 +6,9 @@ delete process.env.DATABASE_URL;
 const { parseMcqText } = await import("../lib/mcq-parser.ts");
 const { q } = await import("../lib/db.ts");
 const { sendChatMessage, getChatMessages, listChatThreads, unreadChatCount } = await import("../lib/chat.ts");
-const { saveGameScore, getGameLeaderboard } = await import("../lib/game.ts");
+const { canPlay, leaderboard, saveDrive, scoreDrive, starsFor } = await import("../lib/game.ts");
+const { LESSONS } = await import("../lib/game-lessons.ts");
+const { monthOf } = await import("../lib/time.ts");
 const { canViewPage, getSubmission, studentPaper } = await import("../lib/papers.ts");
 const { closeCheckin, openCheckin, recordCheckin, classAttendance } = await import("../lib/attendance.ts");
 const { getExamSetting, saveExamSetting } = await import("../lib/settings.ts");
@@ -78,22 +80,43 @@ test("chat messages support unread counts and thread inbox", async () => {
   assert.equal(await unreadChatCount({ id: s1.id, role: "student" }), 0);
 });
 
-test("game leaderboard keeps each student's best score", async () => {
+test("the game has all 15 syllabus lessons with complete questions", () => {
+  assert.deepEqual(LESSONS.map((l) => l.n), Array.from({ length: 15 }, (_, i) => i + 1));
+  for (const l of LESSONS) {
+    assert.equal(l.questions.length, 10, l.title);
+    assert.equal(new Set(l.questions.map((x) => x.text)).size, 10, l.title);
+    for (const x of l.questions) { assert.equal(new Set(x.options).size, 3, x.text); assert.ok(x.why && x.options.every(Boolean), x.text); }
+  }
+});
+
+test("a drive is marked on the server, and impossible ones are refused", () => {
+  const all = (option: number) => Array.from({ length: 10 }, (_, i) => [i, option]);
+  assert.deepEqual(scoreDrive(1, all(0), 4), { lesson: 1, correct: 10, best: 10, total: 10, points: 1920 });
+  assert.equal(scoreDrive(1, all(0), 9999)?.points, 1900 + 300);
+  assert.equal(scoreDrive(1, [[0, 0], [1, 1], [2, 2], [3, 1]], 0)?.points, 100); // three wrong end it
+  assert.equal(scoreDrive(1, all(1), 0), null); // went on after three wrong
+  assert.equal(scoreDrive(1, [[0, 0]], 0), null); // stopped half way
+  assert.equal(scoreDrive(1, [[0, 0], [0, 0]], 0), null); // same question twice
+  assert.equal(scoreDrive(16, all(0), 0), null);
+  assert.equal(scoreDrive(1, "x", 0), null);
+  assert.deepEqual([10, 8, 5, 4].map((n) => starsFor(n, 10)), [3, 2, 1, 0]);
+});
+
+test("the game opens with payment for this month, and the board keeps each best score", async () => {
   const [s1] = await q("SELECT id FROM users WHERE phone='94771000002'");
   const [s2] = await q("INSERT INTO users(phone,name,password_hash,role) VALUES('94771000003','Kamani','x','student') RETURNING id");
   const [c] = await q("INSERT INTO classes(name,monthly_fee) VALUES('PolSci',2500) RETURNING id");
-  const [z] = await q("INSERT INTO quizzes(class_id,month,title,published) VALUES($1,'2026-12','Q1',true) RETURNING id", [c.id]);
+  await q("INSERT INTO access(user_id,class_id,month) VALUES($1,$2,'2020-01'),($3,$2,$4)", [s1.id, c.id, s2.id, monthOf(new Date())]);
+  assert.equal(await canPlay({ id: s1.id, role: "student" }), false);
+  assert.equal(await canPlay({ id: s2.id, role: "student" }), true);
+  assert.equal(await canPlay({ id: s1.id, role: "admin" }), true);
 
-  await saveGameScore(z.id, s1.id, 300, 3, 5, 2);
-  await saveGameScore(z.id, s1.id, 520, 4, 5, 3);
-  await saveGameScore(z.id, s2.id, 680, 5, 5, 5);
-
-  const board = await getGameLeaderboard(z.id);
-  assert.equal(board.length, 2);
-  assert.equal(board[0].name, "Kamani");
-  assert.equal(board[0].points, 680);
-  assert.equal(board[1].name, "Nimal");
-  assert.equal(board[1].points, 520);
+  const drive = { lesson: 3, correct: 5, total: 10, best: 2 };
+  await saveDrive(s1.id, { ...drive, points: 300 });
+  await saveDrive(s1.id, { ...drive, points: 520 });
+  await saveDrive(s2.id, { ...drive, points: 680 });
+  assert.deepEqual((await leaderboard(3)).map((r) => [r.place, r.name, r.points]), [[1, "Kamani", 680], [2, "Nimal", 520]]);
+  assert.equal((await leaderboard(4)).length, 0);
 });
 
 test("essay paper access and page visibility respect payment and ownership", async () => {

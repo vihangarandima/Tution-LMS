@@ -31,7 +31,6 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
   return <>{top}
     <section className="card stack"><p className="hint flush">Your mark</p><p className="mark">{a.score} / {a.total} <span className="hint">({percent(a.score!, a.total!)}%)</span></p>
       {!show && <p className="hint flush">The correct answers will show here after the quiz closes on {showTime(z.closes_at!)}.</p>}
-      {show && questions.length > 0 && <div className="row"><Link className="btn live" href={`/quiz/${z.id}/game`}>Play as Quiz Game</Link></div>}
     </section>
     {show && questions.map((x, i) => <section className="card stack" key={x.id}>
       <div className="row between"><h3>Question {i + 1}</h3><span className={`tag ${mine[x.id] === x.correct ? "good" : "bad"}`}>{mine[x.id] === undefined ? "Not answered" : mine[x.id] === x.correct ? "Correct" : "Wrong"}</span></div>

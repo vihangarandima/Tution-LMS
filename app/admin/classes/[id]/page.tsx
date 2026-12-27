@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/ActionForm";
 import { MaterialForm } from "@/components/MaterialForm";
-import { addLesson, addMaterial, addPaper, addQuiz, deleteLesson, deleteMaterial, importMcqPaper } from "@/app/actions";
+import { addLesson, addMaterial, addPaper, deleteLesson, deleteMaterial } from "@/app/actions";
 import { requireAdmin } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { addMonths, monthName, monthOf, showTime } from "@/lib/time";
@@ -37,24 +37,9 @@ export default async function ManageClass({ params }: { params: Promise<{ id: st
       </ActionForm></div>
       <div className="card stack"><h2 className="flush">Add a video, notes or link</h2>
         <MaterialForm action={addMaterial} classId={c.id} now={now} months={pick} /></div>
-      <div className="card stack"><h2 className="flush">Add a quiz</h2><ActionForm action={addQuiz} submit="Create and add questions"><input type="hidden" name="class" value={c.id} />
-        <label>Title<input name="title" required maxLength={120} /></label>
-        <label>Month<select name="month" defaultValue={now}>{pick.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select></label>
-        <label>Time limit in minutes (optional)<input name="minutes" type="number" min={1} max={600} /></label>
-        <label>Closes at (optional, Sri Lanka time)<input name="closes" type="datetime-local" /></label>
-      </ActionForm></div>
-      <div className="card stack"><h2 className="flush">Import MCQ Paper (PDF → Quiz)</h2>
-        <p className="hint flush">Upload an MCQ paper PDF and the LMS creates the quiz questions automatically. You can review answers before publishing.</p>
-        <ActionForm action={importMcqPaper} submit="Import MCQ PDF"><input type="hidden" name="class" value={c.id} />
-          <label>Title<input name="title" required maxLength={120} placeholder="Term 1 MCQ Paper" /></label>
-          <label>Month<select name="month" defaultValue={now}>{pick.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select></label>
-          <label>MCQ PDF file (max 20 MB)<input name="pdf" type="file" accept="application/pdf" /></label>
-          <details><summary>Or paste question text (for scanned PDFs)</summary>
-            <label>Paste text<textarea name="rawText" rows={5} placeholder={"1. Question text?\n(1) Option A\n(2) Option B\n(3) Option C\n(4) Option D\n\nAnswer Key:\n1. 2"} /></label>
-          </details>
-          <label>Time limit in minutes (optional)<input name="minutes" type="number" min={1} max={600} /></label>
-          <label>Closes at (optional, Sri Lanka time)<input name="closes" type="datetime-local" /></label>
-        </ActionForm></div>
+      <div className="card stack"><h2 className="flush">Lesson game</h2>
+        <p className="flush">Students who paid this month can play a driving game with questions on all 15 syllabus lessons. It takes the place of quizzes.</p>
+        <Link className="btn quiet" href="/game">Try the game</Link></div>
       <div className="card stack"><h2 className="flush">Add an Essay Paper (PDF)</h2>
         <p className="hint flush">Upload the exam paper PDF. Students upload photos of their handwritten answers for you to mark.</p>
         <ActionForm action={addPaper} submit="Upload essay paper"><input type="hidden" name="class" value={c.id} />

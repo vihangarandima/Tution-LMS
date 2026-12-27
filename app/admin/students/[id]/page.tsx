@@ -5,6 +5,8 @@ import { ActionForm } from "@/components/ActionForm";
 import { requireAdmin } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { showPhone } from "@/lib/phone";
+import { lessonProgress } from "@/lib/game";
+import { getLesson } from "@/lib/game-lessons";
 import { percent } from "@/lib/quiz";
 import { addMonths, monthName, monthOf, showClock, showDate, showTime } from "@/lib/time";
 
@@ -19,7 +21,7 @@ export default async function Student({ params }: { params: Promise<{ id: string
     q("SELECT l.id,l.class_id,l.title,l.starts_at,j.first_at,j.times,c.name AS class FROM joins j JOIN lessons l ON l.id=j.lesson_id JOIN classes c ON c.id=l.class_id WHERE j.user_id=$1 ORDER BY l.starts_at DESC", [id]),
     q("SELECT z.id,z.title,z.month,c.name AS class,a.score,a.total,a.submitted_at FROM attempts a JOIN quizzes z ON z.id=a.quiz_id JOIN classes c ON c.id=z.class_id WHERE a.user_id=$1 AND a.submitted_at IS NOT NULL ORDER BY a.submitted_at DESC", [id]),
     q("SELECT p.id,p.title,p.month,p.max_marks,c.name AS class,s.submitted_at,s.marks,s.marked_at FROM paper_submissions s JOIN papers p ON p.id=s.paper_id JOIN classes c ON c.id=p.class_id WHERE s.user_id=$1 ORDER BY s.submitted_at DESC", [id]),
-    q("SELECT DISTINCT ON (g.quiz_id) g.quiz_id,z.title,g.points,g.correct,g.total,g.best_streak,g.played_at FROM game_scores g JOIN quizzes z ON z.id=g.quiz_id WHERE g.user_id=$1 ORDER BY g.quiz_id, g.points DESC, g.played_at ASC", [id]),
+    lessonProgress(id),
     q("SELECT id,name FROM classes ORDER BY name"),
   ]);
   if (!s) notFound();
@@ -70,7 +72,7 @@ export default async function Student({ params }: { params: Promise<{ id: string
     </div>
     <div className="cols">
       <section><h2>Essay papers</h2><div className="card">{essaySubs.length ? essaySubs.map((e) => <div className="lesson first" key={e.id}><div><strong><Link href={`/admin/papers/${e.id}`}>{e.title}</Link></strong><br /><span className="hint">{e.class}, {monthName(e.month)} · Sent {showDate(e.submitted_at)}</span></div><span className={`tag ${e.marked_at ? "good" : "wait"}`}>{e.marked_at ? `${e.marks}/${e.max_marks} (${percent(e.marks, e.max_marks)}%)` : "Needs marking"}</span></div>) : "None yet."}</div></section>
-      <section><h2>Quiz game records</h2><div className="card">{gameScores.length ? gameScores.map((g) => <div className="lesson first" key={g.quiz_id}><div><strong><Link href={`/admin/quizzes/${g.quiz_id}`}>{g.title}</Link></strong><br /><span className="hint">{g.correct}/{g.total} right · Best streak {g.best_streak} · {showDate(g.played_at)}</span></div><span className="tag wait">{g.points.toLocaleString("en")} pts</span></div>) : "None yet."}</div></section>
+      <section><h2>Lesson game</h2><div className="card">{gameScores.length ? gameScores.map((g) => <div className="lesson first" key={g.lesson}><div><strong>{g.lesson}. {getLesson(g.lesson)?.title}</strong><br /><span className="hint">Most correct: {g.correct}/{g.total} · Played {g.plays} time{g.plays === 1 ? "" : "s"}</span></div><span className="tag wait">{g.points.toLocaleString("en")} pts</span></div>) : "Not played yet."}</div></section>
     </div>
     <h2>Password and account</h2>
     <div className="cols">

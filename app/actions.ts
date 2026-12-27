@@ -10,7 +10,7 @@ import { requireAdmin, requireUser, signIn, signOut } from "@/lib/auth";
 import { audience, createCampaign, runCampaign } from "@/lib/campaigns";
 import { sendChatMessage } from "@/lib/chat";
 import { q, tx } from "@/lib/db";
-import { getGameLeaderboard, saveGameScore } from "@/lib/game";
+import { canPlay, leaderboard, saveDrive, scoreDrive, starsFor, type GameResult } from "@/lib/game";
 import { parseMcqText } from "@/lib/mcq-parser";
 import { getPaper, studentPaper } from "@/lib/papers";
 import { checkPassword, hashPassword } from "@/lib/password";
@@ -540,15 +540,14 @@ export async function markPaper(_: Result, d: FormData): Promise<Result> {
   return { ok: "Mark saved." };
 }
 
-// ---- Quiz Game
+// ---- Lesson game
 
-export async function recordGameScore(quizId: number, points: number, correct: number, total: number, bestStreak: number) {
-  const u = await requireUser();
-  const { z } = await studentQuiz(u.id, quizId);
-  if (!z) return [];
-  await saveGameScore(z.id, u.id, points, correct, total, bestStreak);
-  revalidatePath(`/quiz/${z.id}/game`);
-  return getGameLeaderboard(z.id);
+/** Marks and saves one drive. The teacher can try the game, but is not saved. */
+export async function finishDrive(lesson: number, answers: [number, number][], ballots: number): Promise<GameResult | null> {
+  const u = await requireUser(), s = scoreDrive(lesson, answers, ballots);
+  if (!s || !(await canPlay(u))) return null;
+  if (u.role !== "admin") await saveDrive(u.id, s);
+  return { points: s.points, correct: s.correct, total: s.total, stars: starsFor(s.correct, s.total), board: await leaderboard(s.lesson) };
 }
 
 // ---- Chat Room
