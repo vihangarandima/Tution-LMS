@@ -12,7 +12,7 @@ import "@fontsource-variable/noto-sans-sinhala";
 import "./globals.css";
 
 export const metadata: Metadata = { title: `${teacher.brand}, ${teacher.name}`, description: teacher.intro };
-export const viewport: Viewport = { themeColor: "#073f3d" };
+export const viewport: Viewport = { themeColor: "#073f3d", viewportFit: "cover" };
 export const dynamic = "force-dynamic";
 
 export default async function Layout({ children }: { children: React.ReactNode }) {

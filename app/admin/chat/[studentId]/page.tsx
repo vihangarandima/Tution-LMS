@@ -17,7 +17,7 @@ export default async function AdminChatThread({ params }: { params: Promise<{ st
   const messages = await getChatMessages(student.id, "admin");
 
   return <>
-    <ChatRefresh />
+    <ChatRefresh newest={messages.at(-1)?.id} />
     <p><Link href="/admin/chat">Back to Student Chat</Link></p>
     <div className="row between gap">
       <div>
@@ -43,7 +43,7 @@ export default async function AdminChatThread({ params }: { params: Promise<{ st
         })}
       </div>
       <div className="chat-compose">
-        <ActionForm action={sendChat} submit="Send reply" key={messages.length}>
+        <ActionForm action={sendChat} submit="Send reply" key={messages.filter((m) => m.sender_role === "admin").length}>
           <input type="hidden" name="student" value={student.id} />
           <label className="sr-only" htmlFor="admin-chat-body">Reply</label>
           <textarea id="admin-chat-body" name="body" rows={2} maxLength={2000} placeholder={`Reply to ${student.name}…`} />

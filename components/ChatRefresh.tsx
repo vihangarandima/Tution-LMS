@@ -2,7 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-export function ChatRefresh({ seconds = 5 }: { seconds?: number }) {
+/** Reloads the page data on a timer. With `newest`, the message list moves to its end when that id changes. */
+export function ChatRefresh({ seconds = 5, newest }: { seconds?: number; newest?: number }) {
   const router = useRouter();
   useEffect(() => {
     const t = setInterval(() => {
@@ -10,5 +11,9 @@ export function ChatRefresh({ seconds = 5 }: { seconds?: number }) {
     }, seconds * 1000);
     return () => clearInterval(t);
   }, [router, seconds]);
+  useEffect(() => {
+    const list = newest === undefined ? null : document.querySelector(".chat-list");
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [newest]);
   return null;
 }

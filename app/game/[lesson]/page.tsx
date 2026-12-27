@@ -11,9 +11,9 @@ export default async function PlayLesson({ params }: { params: Promise<{ lesson:
   if (!l) notFound();
   if (!(await canPlay(u))) redirect("/game");
   const next = getLesson(l.n + 1);
-  return <>
-    <p><Link href="/game">All lessons</Link></p>
+  return <div lang="si">
+    <p><Link href="/game">සියලු පාඩම්</Link></p>
     <h1>{l.n}. {l.title}</h1>
     <LessonGame key={l.n} lesson={l.n} questions={l.questions} board={await leaderboard(l.n)} next={next ? { n: next.n, title: next.title } : null} save={finishDrive} />
-  </>;
+  </div>;
 }

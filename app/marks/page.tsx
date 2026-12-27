@@ -17,17 +17,17 @@ export default async function Marks() {
   return <>
     <h1>My marks</h1>
     <h2>Lesson game</h2>
-    {drives.length ? <div className="card scroll"><table><thead><tr><th>Lesson</th><th>Best points</th><th>Most correct</th></tr></thead><tbody>
-      {drives.map((d) => <tr key={d.lesson}><td><Link href={`/game/${d.lesson}`}>{d.lesson}. {getLesson(d.lesson)?.title}</Link></td><td>{d.points.toLocaleString("en")}</td><td>{d.correct} / {d.total}</td></tr>)}
+    {drives.length ? <div className="card scroll"><table className="marks"><thead><tr><th>Lesson</th><th>Best points</th><th>Most correct</th></tr></thead><tbody>
+      {drives.map((d) => <tr key={d.lesson}><td><Link href={`/game/${d.lesson}`}>{d.lesson}. {getLesson(d.lesson)?.title}</Link></td><td data-label="Best points">{d.points.toLocaleString("en")}</td><td data-label="Most correct">{d.correct} / {d.total}</td></tr>)}
     </tbody></table></div> : <p className="hint">Your best scores show here after you <Link href="/game">play the game</Link>.</p>}
-    {rows.length > 0 && <><h2>Earlier quizzes</h2><div className="card scroll"><table><thead><tr><th>Quiz</th><th>Mark</th><th>Percent</th></tr></thead><tbody>
-      {rows.map((r) => <tr key={r.id}><td><Link href={`/quiz/${r.id}`}>{r.title}</Link><br /><span className="hint">{r.class}, {monthName(r.month)}</span></td><td>{r.score} / {r.total}</td><td>{percent(r.score, r.total)}%</td></tr>)}
+    {rows.length > 0 && <><h2>Earlier quizzes</h2><div className="card scroll"><table className="marks"><thead><tr><th>Quiz</th><th>Mark</th><th>Percent</th></tr></thead><tbody>
+      {rows.map((r) => <tr key={r.id}><td><Link href={`/quiz/${r.id}`}>{r.title}</Link><br /><span className="hint">{r.class}, {monthName(r.month)}</span></td><td data-label="Mark">{r.score} / {r.total}</td><td data-label="Percent">{percent(r.score, r.total)}%</td></tr>)}
     </tbody></table></div></>}
     <h2>Essay Papers</h2>
-    {essayRows.length ? <div className="card scroll"><table><thead><tr><th>Paper</th><th>Mark</th><th>Status</th></tr></thead><tbody>
+    {essayRows.length ? <div className="card scroll"><table className="marks"><thead><tr><th>Paper</th><th>Mark</th><th>Status</th></tr></thead><tbody>
       {essayRows.map((r) => <tr key={r.id}><td><Link href={`/papers/${r.id}`}>{r.title}</Link><br /><span className="hint">{r.class}, {monthName(r.month)}</span></td>
-        <td>{r.marked_at ? `${r.marks} / ${r.max_marks}` : "—"}</td>
-        <td><span className={`tag ${r.marked_at ? "good" : "wait"}`}>{r.marked_at ? `${percent(r.marks, r.max_marks)}%` : "Waiting to mark"}</span></td></tr>)}
+        <td data-label="Mark">{r.marked_at ? `${r.marks} / ${r.max_marks}` : "—"}</td>
+        <td data-label="Status"><span className={`tag ${r.marked_at ? "good" : "wait"}`}>{r.marked_at ? `${percent(r.marks, r.max_marks)}%` : "Waiting to mark"}</span></td></tr>)}
     </tbody></table></div> : <p className="hint">Your essay paper submissions and marks show here after you upload answer sheets.</p>}
   </>;
 }

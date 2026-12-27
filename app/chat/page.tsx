@@ -13,9 +13,9 @@ export default async function StudentChatPage() {
   const messages = await getChatMessages(u.id, "student");
 
   return <>
-    <ChatRefresh />
+    <ChatRefresh newest={messages.at(-1)?.id} />
     <h1>Ask the teacher</h1>
-    <p className="hint gap">Private chat with {teacher.name}. Send your questions about lessons, papers, or quizzes anytime.</p>
+    <p className="hint gap">Private chat with {teacher.name}. Send your questions about lessons or papers anytime.</p>
     <div className="card chat-box">
       <div className="chat-list">
         {!messages.length && <p className="hint" style={{ textAlign: "center", paddingBlock: 28 }}>No messages yet. Say hello or ask a question below!</p>}
@@ -33,7 +33,7 @@ export default async function StudentChatPage() {
         })}
       </div>
       <div className="chat-compose">
-        <ActionForm action={sendChat} submit="Send" key={messages.length}>
+        <ActionForm action={sendChat} submit="Send" key={messages.filter((m) => m.sender_role === "student").length}>
           <label className="sr-only" htmlFor="chat-body">Your message</label>
           <textarea id="chat-body" name="body" rows={2} maxLength={2000} placeholder="Type your question…" />
           <label className="hint" style={{ fontWeight: 500 }}>Attach image (optional, JPG/PNG, max 5 MB)<input name="image" type="file" accept="image/jpeg,image/png" /></label>
