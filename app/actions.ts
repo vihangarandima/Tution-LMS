@@ -418,14 +418,20 @@ export async function importMcqPaper(_: Result, d: FormData): Promise<Result> {
   }
   if (!parsed.length) return { error: "No MCQ questions could be detected. Make sure questions are numbered (e.g. 1. ...) with options like (1) ... (2) ... or A. ... B. ..." };
 
-  const quizId = await tx(async (t) => {
-    const [z] = await t("INSERT INTO quizzes(class_id,month,title,minutes,closes_at) VALUES($1,$2,$3,$4,$5) RETURNING id", [classId, month, title, minutes, close]);
-    for (let i = 0; i < parsed.length; i++) {
-      const p = parsed[i];
-      await t("INSERT INTO questions(quiz_id,pos,text,options,correct) VALUES($1,$2,$3,$4,$5)", [z.id, i + 1, p.text, JSON.stringify(p.options), p.correct]);
-    }
-    return z.id as number;
-  });
+  let quizId: number;
+  try {
+    quizId = await tx(async (t) => {
+      const [z] = await t("INSERT INTO quizzes(class_id,month,title,minutes,closes_at) VALUES($1,$2,$3,$4,$5) RETURNING id", [classId, month, title, minutes, close]);
+      for (let i = 0; i < parsed.length; i++) {
+        const p = parsed[i];
+        await t("INSERT INTO questions(quiz_id,pos,text,options,correct) VALUES($1,$2,$3,$4,$5)", [z.id, i + 1, p.text, JSON.stringify(p.options), p.correct]);
+      }
+      return z.id as number;
+    });
+  } catch (e) {
+    console.error("importMcqPaper db", e);
+    return { error: `Could not save the imported quiz: ${(e as Error).message}` };
+  }
   redirect(`/admin/quizzes/${quizId}?imported=${parsed.length}`);
 }
 

@@ -5,7 +5,7 @@ export async function extractPdfText(bytes: Uint8Array): Promise<string> {
   try {
     const { text } = await extractText(pdf, { mergePages: true });
     // PostgreSQL rejects NUL bytes (0x00) in UTF-8 text; PDF font shaping (e.g. Sinhala) can emit them.
-    return (text ?? "").replace(/\u0000/g, "");
+    return (text ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
   } finally {
     await (pdf as { destroy?: () => Promise<void> }).destroy?.().catch(() => {});
   }
