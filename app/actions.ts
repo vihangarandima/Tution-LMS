@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import type { Result } from "@/components/ActionForm";
+import { closeCheckin, openCheckin, recordCheckin } from "@/lib/attendance";
 import { requireAdmin, requireUser, signIn, signOut } from "@/lib/auth";
 import { audience, createCampaign, runCampaign } from "@/lib/campaigns";
 import { sendChatMessage } from "@/lib/chat";
@@ -17,6 +18,7 @@ import { approvePayment, hasAccess } from "@/lib/payments";
 import { extractPdfText } from "@/lib/pdf";
 import { normalizePhone, parseNumbers } from "@/lib/phone";
 import { editDraft, saveAnswers, startQuiz, studentQuiz } from "@/lib/quiz";
+import { saveExamSetting } from "@/lib/settings";
 import { bulkAccess, deleteStudents, editStudent } from "@/lib/students";
 import { addMonths, isMonth, monthName, monthOf, parseLocal } from "@/lib/time";
 import { listTemplates } from "@/lib/whatsapp";
@@ -520,16 +522,71 @@ export async function recordGameScore(quizId: number, points: number, correct: n
 export async function sendChat(_: Result, d: FormData): Promise<Result> {
   const u = await requireUser();
   const body = str(d, "body", 2000);
-  if (!body) return { error: "Write a message first." };
+  let image: Buffer | null = null, type: string | null = null;
+  const f = d.get("image");
+  if (f instanceof File && f.size > 0) {
+    if (f.size > 5 * 1024 * 1024) return { error: "The image is larger than 5 MB. Choose a smaller one." };
+    image = Buffer.from(await f.arrayBuffer());
+    type = fileType(image);
+    if (!type?.startsWith("image/")) return { error: "Attach a JPG or PNG image." };
+  }
+  if (!body && !image) return { error: "Write a message or attach an image." };
   if (u.role === "admin") {
     const studentId = id(d, "student");
     if (!studentId || !(await q("SELECT 1 FROM users WHERE id=$1 AND role='student'", [studentId])).length) return { error: "Student not found." };
-    await sendChatMessage(studentId, u, body);
+    await sendChatMessage(studentId, u, body, image, type);
     revalidatePath(`/admin/chat/${studentId}`);
     revalidatePath("/admin/chat");
   } else {
-    await sendChatMessage(u.id, u, body);
+    await sendChatMessage(u.id, u, body, image, type);
     revalidatePath("/chat");
   }
   return null;
+}
+
+// ---- Live Attendance Check-In
+
+export async function startCheckin(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const lessonId = id(d, "lesson"), classId = id(d, "class"), minutes = id(d, "minutes") || 10;
+  if (!lessonId) return { error: "Lesson not found." };
+  const row = await openCheckin(lessonId, minutes);
+  if (!row) return { error: "Lesson not found." };
+  revalidatePath(`/admin/attendance/${classId}`);
+  return { ok: `Check-in open for ${minutes} minutes.` };
+}
+
+export async function stopCheckin(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const lessonId = id(d, "lesson"), classId = id(d, "class");
+  if (lessonId) await closeCheckin(lessonId);
+  revalidatePath(`/admin/attendance/${classId}`);
+  return { ok: "Check-in closed." };
+}
+
+export async function markAttendance(_: Result, d: FormData): Promise<Result> {
+  const u = await requireUser();
+  const lessonId = id(d, "lesson"), code = str(d, "code", 40);
+  const [l] = await q<{ class_id: number; starts_at: Date }>("SELECT class_id, starts_at FROM lessons WHERE id=$1", [lessonId]);
+  if (!l) return { error: "Lesson not found." };
+  const month = monthOf(l.starts_at);
+  if (u.role !== "admin" && !(await hasAccess(u.id, l.class_id, month))) return { error: "Pay for this month first to mark attendance." };
+  const res = await recordCheckin(lessonId, u.id, code);
+  if (res === "invalid") return { error: "This attendance link is invalid." };
+  if (res === "closed") return { error: "This attendance link has closed." };
+  revalidatePath(`/attend/${lessonId}`);
+  revalidatePath(`/admin/attendance/${l.class_id}`);
+  return { ok: "Attendance marked!" };
+}
+
+// ---- Exam Countdown Settings
+
+export async function saveExamCountdown(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const title = str(d, "title", 80), date = str(d, "date", 20);
+  const ok = await saveExamSetting(title, date);
+  if (!ok) return { error: "Pick a valid exam date." };
+  revalidatePath("/admin");
+  revalidatePath("/classes");
+  return { ok: "Exam countdown saved." };
 }

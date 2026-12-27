@@ -17,9 +17,12 @@ CREATE TABLE IF NOT EXISTS lessons (
 ALTER TABLE lessons ADD COLUMN IF NOT EXISTS tracked boolean;
 ALTER TABLE lessons ALTER COLUMN tracked SET DEFAULT true;
 UPDATE lessons SET tracked = starts_at - interval '30 minutes' > now() WHERE tracked IS NULL;
+ALTER TABLE lessons ADD COLUMN IF NOT EXISTS checkin_code text;
+ALTER TABLE lessons ADD COLUMN IF NOT EXISTS checkin_until timestamptz;
 CREATE TABLE IF NOT EXISTS joins (
   lesson_id int NOT NULL REFERENCES lessons(id) ON DELETE CASCADE, user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   first_at timestamptz NOT NULL DEFAULT now(), times int NOT NULL DEFAULT 1, PRIMARY KEY (lesson_id, user_id));
+ALTER TABLE joins ADD COLUMN IF NOT EXISTS checked_in_at timestamptz;
 CREATE TABLE IF NOT EXISTS zoom_registrants (
   lesson_id int NOT NULL REFERENCES lessons(id) ON DELETE CASCADE, user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   join_url text NOT NULL, PRIMARY KEY (lesson_id, user_id));
@@ -102,4 +105,9 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   read_by_admin boolean NOT NULL DEFAULT false,
   read_by_student boolean NOT NULL DEFAULT false);
 CREATE INDEX IF NOT EXISTS chat_messages_student_i ON chat_messages(student_id, id);
+ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS image bytea;
+ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS image_type text;
+CREATE TABLE IF NOT EXISTS settings (
+  key text PRIMARY KEY,
+  value text NOT NULL);
 `;

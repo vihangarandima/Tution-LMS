@@ -25,7 +25,8 @@ export default async function StudentChatPage() {
             <div key={m.id} className={`chat-msg ${mine ? "is-me" : "is-them"}`}>
               <div className="chat-bubble">
                 <div className="chat-meta">{mine ? "You" : m.sender_name} · {showTime(m.created_at)}</div>
-                <div className="pre">{m.body}</div>
+                {m.has_image && <a href={`/chat-image/${m.id}`} target="_blank" rel="noreferrer"><img className="chat-img" src={`/chat-image/${m.id}`} alt="Sent image" /></a>}
+                {m.body && <div className="pre">{m.body}</div>}
               </div>
             </div>
           );
@@ -34,7 +35,8 @@ export default async function StudentChatPage() {
       <div className="chat-compose">
         <ActionForm action={sendChat} submit="Send" key={messages.length}>
           <label className="sr-only" htmlFor="chat-body">Your message</label>
-          <textarea id="chat-body" name="body" rows={2} maxLength={2000} placeholder="Type your question…" required />
+          <textarea id="chat-body" name="body" rows={2} maxLength={2000} placeholder="Type your question…" />
+          <label className="hint" style={{ fontWeight: 500 }}>Attach image (optional, JPG/PNG, max 5 MB)<input name="image" type="file" accept="image/jpeg,image/png" /></label>
         </ActionForm>
       </div>
     </div>

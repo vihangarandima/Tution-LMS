@@ -8,6 +8,8 @@ const { q } = await import("../lib/db.ts");
 const { sendChatMessage, getChatMessages, listChatThreads, unreadChatCount } = await import("../lib/chat.ts");
 const { saveGameScore, getGameLeaderboard } = await import("../lib/game.ts");
 const { canViewPage, getSubmission, studentPaper } = await import("../lib/papers.ts");
+const { closeCheckin, openCheckin, recordCheckin, classAttendance } = await import("../lib/attendance.ts");
+const { getExamSetting, saveExamSetting } = await import("../lib/settings.ts");
 
 test("parseMcqText parses numbered questions, inline/multiline options, and answer keys", () => {
   const sample = `
@@ -108,4 +110,30 @@ test("essay paper access and page visibility respect payment and ownership", asy
   assert.ok(await canViewPage({ id: s1.id, role: "student" }, pg.id));
   assert.ok(await canViewPage({ id: admin.id, role: "admin" }, pg.id));
   assert.equal(await canViewPage({ id: s2.id, role: "student" }, pg.id), null);
+});
+
+test("mid-class check-in link marks attendance and updates classAttendance", async () => {
+  const [s1] = await q("SELECT id FROM users WHERE phone='94771000002'");
+  const [c] = await q("SELECT id FROM classes WHERE name='PolSci'");
+  const [l] = await q("INSERT INTO lessons(class_id,title,starts_at,duration_min,tracked) VALUES($1,'Week 1',now(),120,true) RETURNING id", [c.id]);
+
+  const opened = await openCheckin(l.id, 10);
+  assert.ok(opened?.checkin_code);
+  assert.equal(await recordCheckin(l.id, s1.id, "WRONGCODE"), "invalid");
+  assert.equal(await recordCheckin(l.id, s1.id, opened!.checkin_code), "ok");
+
+  const att = await classAttendance(c.id, new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7));
+  const row = att.rows.find((r) => r.id === s1.id);
+  const idx = att.lessons.findIndex((x) => x.id === l.id);
+  assert.ok(row?.cells[idx]?.checkedInAt);
+  assert.equal(row?.cells[idx]?.mark, "joined");
+
+  await closeCheckin(l.id);
+  assert.equal(await recordCheckin(l.id, s1.id, opened!.checkin_code), "closed");
+});
+
+test("exam countdown settings save and validate dates", async () => {
+  assert.equal(await saveExamSetting("2027 A/L", "not-a-date"), false);
+  assert.equal(await saveExamSetting("2027 A/L Political Science", "2027-08-02"), true);
+  assert.deepEqual(await getExamSetting(), { title: "2027 A/L Political Science", date: "2027-08-02" });
 });

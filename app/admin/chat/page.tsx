@@ -26,7 +26,7 @@ export default async function AdminChatInbox() {
               </div>
               <span className="hint">{showPhone(t.student_phone)} · {showTime(t.last_at)}</span>
               <p className="flush hint" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "60ch" }}>
-                {t.last_sender_role === "admin" ? "You: " : ""}{t.last_body}
+                {t.last_sender_role === "admin" ? "You: " : ""}{t.last_body || (t.last_has_image ? "Photo" : "")}
               </p>
             </div>
             <Link className={`btn ${t.unread > 0 ? "" : "quiet"}`} href={`/admin/chat/${t.student_id}`}>
