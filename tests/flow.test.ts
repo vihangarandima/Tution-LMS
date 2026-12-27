@@ -8,7 +8,7 @@ process.env.PGLITE_DIR = "memory://";
 if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 else delete process.env.DATABASE_URL;
 Object.assign(process.env, { PAYHERE_MERCHANT_ID: "121", PAYHERE_MERCHANT_SECRET: "shh", WHATSAPP_APP_SECRET: "app" });
-const { q } = await import("../lib/db.ts");
+const { linkProblem, q } = await import("../lib/db.ts");
 const { applyPayhere, approvePayment, hasAccess, incomeInPeriod, openMaterial } = await import("../lib/payments.ts");
 const { verifyNotify } = await import("../lib/payhere.ts");
 const { verifyWebhook, listTemplates, render } = await import("../lib/whatsapp.ts");
@@ -204,4 +204,14 @@ test("incomeInPeriod sums only approved payments in the Sri Lanka date range", a
   assert.equal(empty.total, 0);
   assert.equal(empty.count, 0);
   assert.deepEqual(empty.byClass, []);
+});
+
+test("a wrong database link is explained without revealing its login", () => {
+  const good = "postgresql://owner:hunter2@db.example.com/main";
+  assert.equal(linkProblem(good), null);
+  assert.match(linkProblem("https://github.com/a/b")!, /leads to github\.com$/);
+  const mixed = linkProblem("https://github.com/a/b" + good)!;
+  assert.match(mixed, /comes later in it/);
+  for (const bad of ["https://github.com/a/b" + good, " " + good, "psql '" + good + "'", "hunter2"])
+    assert.doesNotMatch(linkProblem(bad)!, /hunter2|owner/);
 });

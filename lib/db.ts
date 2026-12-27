@@ -6,11 +6,22 @@ import { normalizePhone } from "./phone.ts";
 export type Query = <T = any>(sql: string, params?: unknown[]) => Promise<T[]>;
 type Db = { q: Query; tx: <T>(fn: (q: Query) => Promise<T>) => Promise<T> };
 
+/** Says what is wrong with a database link, or returns null. Names only the address, never the login in it. */
+export function linkProblem(link: string) {
+  if (/^postgres(ql)?:\/\//.test(link)) return null;
+  let to = "is not a link";
+  try { to = `leads to ${new URL(link).hostname || "no address"}`; } catch {}
+  const later = /postgres(ql)?:\/\//.test(link) ? " (a postgresql:// link comes later in it: remove everything before that)" : "";
+  return `DATABASE_URL must start with postgresql:// but it ${to}${later}`;
+}
+
 async function open(): Promise<Db> {
   let db: Db;
   if (process.env.DATABASE_URL) {
+    const problem = linkProblem(process.env.DATABASE_URL);
+    if (problem) throw new Error(problem);
     const { default: pg } = await import("pg");
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10 });
+    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10, connectionTimeoutMillis: 15_000 });
     pool.on("error", (e) => console.error("database connection dropped", e.message)); // a sleeping database closes idle connections; without this the site would crash
     db = {
       q: async (s, p) => (await pool.query(s, p)).rows,
