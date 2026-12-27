@@ -6,12 +6,17 @@ import { after } from "next/server";
 import type { Result } from "@/components/ActionForm";
 import { requireAdmin, requireUser, signIn, signOut } from "@/lib/auth";
 import { audience, createCampaign, runCampaign } from "@/lib/campaigns";
+import { sendChatMessage } from "@/lib/chat";
 import { q, tx } from "@/lib/db";
+import { getGameLeaderboard, saveGameScore } from "@/lib/game";
+import { parseMcqText } from "@/lib/mcq-parser";
+import { getPaper, studentPaper } from "@/lib/papers";
 import { checkPassword, hashPassword } from "@/lib/password";
 import { payhereOn } from "@/lib/payhere";
 import { approvePayment, hasAccess } from "@/lib/payments";
+import { extractPdfText } from "@/lib/pdf";
 import { normalizePhone, parseNumbers } from "@/lib/phone";
-import { editDraft, saveAnswers, startQuiz } from "@/lib/quiz";
+import { editDraft, saveAnswers, startQuiz, studentQuiz } from "@/lib/quiz";
 import { bulkAccess, deleteStudents, editStudent } from "@/lib/students";
 import { addMonths, isMonth, monthName, monthOf, parseLocal } from "@/lib/time";
 import { listTemplates } from "@/lib/whatsapp";
@@ -374,4 +379,157 @@ export async function resumeBulk(_: Result, d: FormData): Promise<Result> {
   const c = id(d, "id");
   after(() => runCampaign(c));
   return { ok: "Sending the rest." };
+}
+
+// ---- MCQ PDF Import
+
+export async function importMcqPaper(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const classId = id(d, "class"), title = str(d, "title", 120), month = str(d, "month"), mins = str(d, "minutes"), closes = str(d, "closes");
+  if (!title || !isMonth(month) || !(await q("SELECT 1 FROM classes WHERE id=$1", [classId])).length) return { error: "Enter a title and choose a month." };
+  const minutes = mins ? id(d, "minutes") : null, close = closes ? parseLocal(closes) : null;
+  if (mins && (!minutes || minutes > 600)) return { error: "The time limit must be 1 to 600 minutes." };
+  if (closes && (!close || close.getTime() < Date.now())) return { error: "The closing time must be in the future." };
+
+  let rawText = String(d.get("rawText") ?? "").trim();
+  const f = d.get("pdf");
+  if (f instanceof File && f.size > 0) {
+    if (f.size > 20 * 1024 * 1024) return { error: "The PDF is larger than 20 MB." };
+    const bytes = Buffer.from(await f.arrayBuffer());
+    const type = fileType(bytes);
+    if (type !== "application/pdf") return { error: "Please upload a valid PDF file." };
+    try { rawText = await extractPdfText(new Uint8Array(bytes)); }
+    catch { return { error: "Could not read text from this PDF. It may be scanned images — paste the questions in the text box below instead." }; }
+  }
+  if (!rawText) return { error: "Upload a PDF or paste the MCQ paper text." };
+
+  const parsed = parseMcqText(rawText);
+  if (!parsed.length) return { error: "No MCQ questions could be detected. Make sure questions are numbered (e.g. 1. ...) with options like (1) ... (2) ... or A. ... B. ..." };
+
+  const quizId = await tx(async (t) => {
+    const [z] = await t("INSERT INTO quizzes(class_id,month,title,minutes,closes_at) VALUES($1,$2,$3,$4,$5) RETURNING id", [classId, month, title, minutes, close]);
+    for (let i = 0; i < parsed.length; i++) {
+      const p = parsed[i];
+      await t("INSERT INTO questions(quiz_id,pos,text,options,correct) VALUES($1,$2,$3,$4,$5)", [z.id, i + 1, p.text, JSON.stringify(p.options), p.correct]);
+    }
+    return z.id as number;
+  });
+  redirect(`/admin/quizzes/${quizId}?imported=${parsed.length}`);
+}
+
+export async function setQuestionCorrect(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const quiz = id(d, "quiz"), qId = id(d, "id"), correct = Number(d.get("correct"));
+  if (!Number.isInteger(correct) || correct < 0 || correct > 4) return { error: "Invalid answer option." };
+  const ok = await editDraft(quiz, (t) => t("UPDATE questions SET correct=$1 WHERE id=$2 AND quiz_id=$3 AND $1 < json_array_length(options::json)", [correct, qId, quiz]));
+  revalidatePath(`/admin/quizzes/${quiz}`);
+  return ok ? { ok: "Answer updated." } : PUBLISHED;
+}
+
+// ---- Essay Papers
+
+export async function addPaper(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const classId = id(d, "class"), month = str(d, "month"), title = str(d, "title", 120);
+  const instructions = str(d, "instructions", 1000) || null, maxMarks = id(d, "maxMarks") || 100;
+  const closes = str(d, "closes"), close = closes ? parseLocal(closes) : null;
+  if (!title || !isMonth(month) || !(await q("SELECT 1 FROM classes WHERE id=$1", [classId])).length) return { error: "Enter a title and choose a month." };
+  if (maxMarks < 1 || maxMarks > 1000) return { error: "Max marks must be between 1 and 1000." };
+  if (closes && (!close || close.getTime() < Date.now())) return { error: "The closing time must be in the future." };
+  const f = d.get("file");
+  if (!(f instanceof File) || !f.size) return { error: "Upload the exam paper PDF." };
+  if (f.size > 20 * 1024 * 1024) return { error: "The PDF is larger than 20 MB." };
+  const file = Buffer.from(await f.arrayBuffer()), type = fileType(file);
+  if (type !== "application/pdf") return { error: "Essay papers must be a PDF file." };
+  const [p] = await q(
+    "INSERT INTO papers(class_id,month,title,instructions,max_marks,closes_at,file,file_type) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+    [classId, month, title, instructions, maxMarks, close, file, type],
+  );
+  revalidatePath(`/admin/classes/${classId}`);
+  redirect(`/admin/papers/${p.id}`);
+}
+
+export async function deletePaper(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const [p] = await q("DELETE FROM papers WHERE id=$1 RETURNING class_id", [id(d, "id")]);
+  revalidatePath("/admin/classes", "layout");
+  redirect(p ? `/admin/classes/${p.class_id}` : "/admin/classes");
+}
+
+export async function submitPaper(_: Result, d: FormData): Promise<Result> {
+  const u = await requireUser(), paperId = id(d, "paper");
+  const { p } = await studentPaper(u, paperId);
+  if (!p) return { error: "You do not have access to this paper." };
+  if (p.closed) return { error: "This paper has closed for submissions." };
+  const files = d.getAll("pages").filter((x): x is File => x instanceof File && x.size > 0);
+  if (!files.length) return { error: "Choose at least one photo of your answer sheet." };
+  if (files.length > 10) return { error: "Upload up to 10 photos at a time." };
+  const prepared: { buf: Buffer; type: string }[] = [];
+  for (const f of files) {
+    if (f.size > 5 * 1024 * 1024) return { error: `Photo "${f.name}" is larger than 5 MB.` };
+    const buf = Buffer.from(await f.arrayBuffer()), type = fileType(buf);
+    if (!type?.startsWith("image/")) return { error: `"${f.name}" must be a JPG or PNG image.` };
+    prepared.push({ buf, type });
+  }
+  const ok = await tx(async (t) => {
+    const [existing] = await t("SELECT id, marked_at FROM paper_submissions WHERE paper_id=$1 AND user_id=$2 FOR UPDATE", [p.id, u.id]);
+    if (existing?.marked_at) return false;
+    let subId: number;
+    if (existing) {
+      subId = existing.id;
+      await t("UPDATE paper_submissions SET submitted_at=now() WHERE id=$1", [subId]);
+      await t("DELETE FROM paper_pages WHERE submission_id=$1", [subId]);
+    } else {
+      const [created] = await t("INSERT INTO paper_submissions(paper_id,user_id) VALUES($1,$2) RETURNING id", [p.id, u.id]);
+      subId = created.id;
+    }
+    for (let i = 0; i < prepared.length; i++) {
+      await t("INSERT INTO paper_pages(submission_id,pos,image,image_type) VALUES($1,$2,$3,$4)", [subId, i + 1, prepared[i].buf, prepared[i].type]);
+    }
+    return true;
+  });
+  revalidatePath(`/papers/${p.id}`);
+  return ok ? { ok: "Your answer sheets were submitted." } : { error: "Your teacher has already marked this paper." };
+}
+
+export async function markPaper(_: Result, d: FormData): Promise<Result> {
+  await requireAdmin();
+  const subId = id(d, "submission"), paperId = id(d, "paper"), rawMarks = str(d, "marks", 10), feedback = str(d, "feedback", 2000) || null;
+  const p = await getPaper(paperId);
+  if (!p) return { error: "Paper not found." };
+  const marks = Number(rawMarks);
+  if (rawMarks === "" || !Number.isInteger(marks) || marks < 0 || marks > p.max_marks) return { error: `Marks must be between 0 and ${p.max_marks}.` };
+  await q("UPDATE paper_submissions SET marks=$1, feedback=$2, marked_at=now() WHERE id=$3 AND paper_id=$4", [marks, feedback, subId, p.id]);
+  revalidatePath(`/admin/papers/${p.id}`);
+  return { ok: "Mark saved." };
+}
+
+// ---- Quiz Game
+
+export async function recordGameScore(quizId: number, points: number, correct: number, total: number, bestStreak: number) {
+  const u = await requireUser();
+  const { z } = await studentQuiz(u.id, quizId);
+  if (!z) return [];
+  await saveGameScore(z.id, u.id, points, correct, total, bestStreak);
+  revalidatePath(`/quiz/${z.id}/game`);
+  return getGameLeaderboard(z.id);
+}
+
+// ---- Chat Room
+
+export async function sendChat(_: Result, d: FormData): Promise<Result> {
+  const u = await requireUser();
+  const body = str(d, "body", 2000);
+  if (!body) return { error: "Write a message first." };
+  if (u.role === "admin") {
+    const studentId = id(d, "student");
+    if (!studentId || !(await q("SELECT 1 FROM users WHERE id=$1 AND role='student'", [studentId])).length) return { error: "Student not found." };
+    await sendChatMessage(studentId, u, body);
+    revalidatePath(`/admin/chat/${studentId}`);
+    revalidatePath("/admin/chat");
+  } else {
+    await sendChatMessage(u.id, u, body);
+    revalidatePath("/chat");
+  }
+  return null;
 }

@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+process.env.PGLITE_DIR = "memory://";
+delete process.env.DATABASE_URL;
+
+const { parseMcqText } = await import("../lib/mcq-parser.ts");
+const { q } = await import("../lib/db.ts");
+const { sendChatMessage, getChatMessages, listChatThreads, unreadChatCount } = await import("../lib/chat.ts");
+const { saveGameScore, getGameLeaderboard } = await import("../lib/game.ts");
+const { canViewPage, getSubmission, studentPaper } = await import("../lib/papers.ts");
+
+test("parseMcqText parses numbered questions, inline/multiline options, and answer keys", () => {
+  const sample = `
+1. What is the capital of Sri Lanka?
+(1) Galle
+(2) Sri Jayawardenepura Kotte
+(3) Kandy
+(4) Jaffna
+
+2. Which branch makes laws?
+(1) Executive  (2) Legislature  (3) Judiciary  (4) Media
+
+3. Democracy means rule by the:
+A. King
+B. Army
+C. People
+D. Court
+Ans: C
+
+Answer Key:
+1. 2
+2. 1
+`;
+  const parsed = parseMcqText(sample);
+  assert.equal(parsed.length, 3);
+  assert.equal(parsed[0].text, "What is the capital of Sri Lanka?");
+  assert.deepEqual(parsed[0].options, ["Galle", "Sri Jayawardenepura Kotte", "Kandy", "Jaffna"]);
+  assert.equal(parsed[0].correct, 1);
+  assert.equal(parsed[0].hasAnswer, true);
+
+  assert.equal(parsed[1].options.length, 4);
+  assert.equal(parsed[1].options[1], "Legislature");
+  assert.equal(parsed[1].correct, 0);
+
+  assert.equal(parsed[2].correct, 2);
+  assert.equal(parsed[2].hasAnswer, true);
+});
+
+test("chat messages support unread counts and thread inbox", async () => {
+  const [admin] = await q("INSERT INTO users(phone,name,password_hash,role) VALUES('94771000001','Sir','x','admin') RETURNING id");
+  const [s1] = await q("INSERT INTO users(phone,name,password_hash,role) VALUES('94771000002','Nimal','x','student') RETURNING id");
+
+  await sendChatMessage(s1.id, { id: s1.id, role: "student" }, "Sir, I have a question on essay 1");
+  assert.equal(await unreadChatCount({ id: admin.id, role: "admin" }), 1);
+  assert.equal(await unreadChatCount({ id: s1.id, role: "student" }), 0);
+
+  const threads = await listChatThreads();
+  assert.equal(threads.length, 1);
+  assert.equal(threads[0].student_name, "Nimal");
+  assert.equal(threads[0].unread, 1);
+
+  const adminMsgs = await getChatMessages(s1.id, "admin");
+  assert.equal(adminMsgs.length, 1);
+  assert.equal(await unreadChatCount({ id: admin.id, role: "admin" }), 0);
+
+  await sendChatMessage(s1.id, { id: admin.id, role: "admin" }, "Sure, ask away!");
+  assert.equal(await unreadChatCount({ id: s1.id, role: "student" }), 1);
+  await getChatMessages(s1.id, "student");
+  assert.equal(await unreadChatCount({ id: s1.id, role: "student" }), 0);
+});
+
+test("game leaderboard keeps each student's best score", async () => {
+  const [s1] = await q("SELECT id FROM users WHERE phone='94771000002'");
+  const [s2] = await q("INSERT INTO users(phone,name,password_hash,role) VALUES('94771000003','Kamani','x','student') RETURNING id");
+  const [c] = await q("INSERT INTO classes(name,monthly_fee) VALUES('PolSci',2500) RETURNING id");
+  const [z] = await q("INSERT INTO quizzes(class_id,month,title,published) VALUES($1,'2026-12','Q1',true) RETURNING id", [c.id]);
+
+  await saveGameScore(z.id, s1.id, 300, 3, 5, 2);
+  await saveGameScore(z.id, s1.id, 520, 4, 5, 3);
+  await saveGameScore(z.id, s2.id, 680, 5, 5, 5);
+
+  const board = await getGameLeaderboard(z.id);
+  assert.equal(board.length, 2);
+  assert.equal(board[0].name, "Kamani");
+  assert.equal(board[0].points, 680);
+  assert.equal(board[1].name, "Nimal");
+  assert.equal(board[1].points, 520);
+});
+
+test("essay paper access and page visibility respect payment and ownership", async () => {
+  const [admin] = await q("SELECT id FROM users WHERE phone='94771000001'");
+  const [s1] = await q("SELECT id FROM users WHERE phone='94771000002'");
+  const [s2] = await q("SELECT id FROM users WHERE phone='94771000003'");
+  const [c] = await q("SELECT id FROM classes WHERE name='PolSci'");
+  const [p] = await q("INSERT INTO papers(class_id,month,title,max_marks,file,file_type) VALUES($1,'2026-12','Essay 1',100,$2,'application/pdf') RETURNING id", [c.id, Buffer.from("%PDF-1.4")]);
+
+  assert.ok((await studentPaper({ id: s1.id, role: "student" }, p.id)).pay);
+  assert.ok((await studentPaper({ id: admin.id, role: "admin" }, p.id)).p);
+
+  await q("INSERT INTO access(user_id,class_id,month) VALUES($1,$2,'2026-12')", [s1.id, c.id]);
+  assert.ok((await studentPaper({ id: s1.id, role: "student" }, p.id)).p);
+
+  const [sub] = await q("INSERT INTO paper_submissions(paper_id,user_id) VALUES($1,$2) RETURNING id", [p.id, s1.id]);
+  const [pg] = await q("INSERT INTO paper_pages(submission_id,pos,image,image_type) VALUES($1,1,$2,'image/jpeg') RETURNING id", [sub.id, Buffer.from([0xff, 0xd8, 0xff])]);
+
+  const loaded = await getSubmission(p.id, s1.id);
+  assert.equal(loaded?.pages.length, 1);
+  assert.ok(await canViewPage({ id: s1.id, role: "student" }, pg.id));
+  assert.ok(await canViewPage({ id: admin.id, role: "admin" }, pg.id));
+  assert.equal(await canViewPage({ id: s2.id, role: "student" }, pg.id), null);
+});

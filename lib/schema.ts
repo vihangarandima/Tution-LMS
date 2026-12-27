@@ -68,4 +68,38 @@ CREATE TABLE IF NOT EXISTS campaign_messages (
   status text NOT NULL DEFAULT 'queued', wa_id text, error text, updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (campaign_id, phone));
 CREATE INDEX IF NOT EXISTS campaign_messages_wa ON campaign_messages(wa_id);
+-- Essay papers: teacher uploads PDF, students upload images of their answers, teacher marks them
+CREATE TABLE IF NOT EXISTS papers (
+  id serial PRIMARY KEY, class_id int NOT NULL REFERENCES classes(id), month text NOT NULL,
+  title text NOT NULL, instructions text, max_marks int NOT NULL DEFAULT 100 CHECK (max_marks > 0),
+  closes_at timestamptz, file bytea NOT NULL, file_type text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS papers_i ON papers(class_id, month);
+CREATE TABLE IF NOT EXISTS paper_submissions (
+  id serial PRIMARY KEY, paper_id int NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+  user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  submitted_at timestamptz NOT NULL DEFAULT now(),
+  marks int, feedback text, marked_at timestamptz,
+  UNIQUE (paper_id, user_id));
+CREATE TABLE IF NOT EXISTS paper_pages (
+  id serial PRIMARY KEY, submission_id int NOT NULL REFERENCES paper_submissions(id) ON DELETE CASCADE,
+  pos int NOT NULL, image bytea NOT NULL, image_type text NOT NULL);
+CREATE INDEX IF NOT EXISTS paper_pages_i ON paper_pages(submission_id);
+-- Quiz game high scores for leaderboard
+CREATE TABLE IF NOT EXISTS game_scores (
+  id serial PRIMARY KEY, quiz_id int NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+  user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  points int NOT NULL, correct int NOT NULL, total int NOT NULL, best_streak int NOT NULL,
+  played_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS game_scores_i ON game_scores(quiz_id, points DESC);
+-- Direct student <-> teacher chat room
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id serial PRIMARY KEY,
+  student_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sender_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  read_by_admin boolean NOT NULL DEFAULT false,
+  read_by_student boolean NOT NULL DEFAULT false);
+CREATE INDEX IF NOT EXISTS chat_messages_student_i ON chat_messages(student_id, id);
 `;
