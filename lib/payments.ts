@@ -1,4 +1,5 @@
 import { q, tx, type Query } from "./db.ts";
+import { dayStart, nextDayStart } from "./time.ts";
 
 async function open(t: Query, id: string) {
   const [p] = await t("UPDATE payments SET status='approved', reviewed_at=now() WHERE id=$1 AND status='pending' RETURNING *", [id]);
@@ -35,4 +36,40 @@ export async function applyPayhere(f: Record<string, string>) {
     }
     return "ignored"; // pending, cancelled and failed: the student can pay again
   });
+}
+
+export type IncomeSummary = {
+  total: number;
+  count: number;
+  payhere: { total: number; count: number };
+  slip: { total: number; count: number };
+  byClass: { classId: number; className: string; total: number; count: number }[];
+};
+
+/** Sums approved payments whose confirmation time falls in [fromDay, toDay] (Sri Lanka time). */
+export async function incomeInPeriod(fromDay: string, toDay: string): Promise<IncomeSummary> {
+  const rows = await q<{ class_id: number; class_name: string; method: "slip" | "payhere"; count: number; total: number }>(
+    `SELECT c.id AS class_id, c.name AS class_name, p.method, count(*)::int AS count, COALESCE(sum(p.amount), 0)::int AS total
+     FROM payments p
+     JOIN classes c ON c.id = p.class_id
+     WHERE p.status = 'approved'
+       AND COALESCE(p.reviewed_at, p.created_at) >= $1
+       AND COALESCE(p.reviewed_at, p.created_at) < $2
+     GROUP BY c.id, c.name, p.method`,
+    [dayStart(fromDay), nextDayStart(toDay)],
+  );
+  const payhere = { total: 0, count: 0 };
+  const slip = { total: 0, count: 0 };
+  const classes = new Map<number, { classId: number; className: string; total: number; count: number }>();
+  for (const r of rows) {
+    const bucket = r.method === "payhere" ? payhere : slip;
+    bucket.total += r.total;
+    bucket.count += r.count;
+    const prev = classes.get(r.class_id) ?? { classId: r.class_id, className: r.class_name, total: 0, count: 0 };
+    prev.total += r.total;
+    prev.count += r.count;
+    classes.set(r.class_id, prev);
+  }
+  const byClass = [...classes.values()].sort((a, b) => b.total - a.total || a.className.localeCompare(b.className));
+  return { total: payhere.total + slip.total, count: payhere.count + slip.count, payhere, slip, byClass };
 }

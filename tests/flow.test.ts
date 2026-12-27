@@ -9,7 +9,7 @@ if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_D
 else delete process.env.DATABASE_URL;
 Object.assign(process.env, { PAYHERE_MERCHANT_ID: "121", PAYHERE_MERCHANT_SECRET: "shh", WHATSAPP_APP_SECRET: "app" });
 const { q } = await import("../lib/db.ts");
-const { applyPayhere, approvePayment, hasAccess, openMaterial } = await import("../lib/payments.ts");
+const { applyPayhere, approvePayment, hasAccess, incomeInPeriod, openMaterial } = await import("../lib/payments.ts");
 const { verifyNotify } = await import("../lib/payhere.ts");
 const { verifyWebhook, listTemplates, render } = await import("../lib/whatsapp.ts");
 const { applyWebhook, audience, createCampaign, runCampaign } = await import("../lib/campaigns.ts");
@@ -177,4 +177,31 @@ test("the teacher can edit students, and deleting takes everything of theirs and
   assert.equal((await q("SELECT 1 FROM payments WHERE id='del'")).length + (await q("SELECT 1 FROM access WHERE user_id=$1", [a])).length + (await q("SELECT 1 FROM sessions WHERE user_id=$1", [a])).length, 0);
   assert.equal((await q("SELECT 1 FROM payments WHERE id='keep'")).length, 1);
   assert.equal(await hasAccess(b, 1, "2027-05"), true);
+});
+
+test("incomeInPeriod sums only approved payments in the Sri Lanka date range", async () => {
+  const [chem] = await q("INSERT INTO classes(name,monthly_fee) VALUES('Chemistry',3000) RETURNING id");
+  await q(
+    `INSERT INTO payments(id,user_id,class_id,month,amount,method,status,reviewed_at) VALUES
+     ('inc1',2,1,'2028-03',2500,'payhere','approved','2028-03-01T00:00:00+05:30'),
+     ('inc2',2,$1,'2028-03',3000,'slip','approved','2028-03-31T23:59:59+05:30'),
+     ('inc3',2,1,'2028-04',2500,'payhere','approved','2028-04-01T00:00:00+05:30'),
+     ('inc4',2,1,'2028-03',2500,'slip','pending',NULL),
+     ('inc5',2,1,'2028-03',2500,'slip','rejected','2028-03-10T12:00:00+05:30'),
+     ('inc6',2,1,'2028-03',2500,'payhere','refunded','2028-03-12T12:00:00+05:30')`,
+    [chem.id],
+  );
+  const res = await incomeInPeriod("2028-03-01", "2028-03-31");
+  assert.equal(res.total, 5500);
+  assert.equal(res.count, 2);
+  assert.deepEqual(res.payhere, { total: 2500, count: 1 });
+  assert.deepEqual(res.slip, { total: 3000, count: 1 });
+  assert.deepEqual(res.byClass, [
+    { classId: chem.id, className: "Chemistry", total: 3000, count: 1 },
+    { classId: 1, className: "Physics", total: 2500, count: 1 },
+  ]);
+  const empty = await incomeInPeriod("2028-02-01", "2028-02-29");
+  assert.equal(empty.total, 0);
+  assert.equal(empty.count, 0);
+  assert.deepEqual(empty.byClass, []);
 });
